@@ -1,0 +1,38 @@
+sequenceDiagram
+    autonumber
+    actor P as Passenger
+    participant App as Next.js app
+    participant PS as Payment service
+    participant GW as SSLCommerz
+    participant DB as PostgreSQL
+    participant Mail as Resend
+
+    P->>App: Start payment for held booking
+    App->>PS: initiate(bookingId)
+    PS->>DB: INSERT payment INITIATED<br/>amount computed server-side
+    PS->>GW: Create hosted checkout session<br/>(amount, txn id, return/IPN urls)
+    GW-->>PS: Gateway URL
+    PS-->>P: Redirect to hosted checkout page
+
+    P->>GW: Pay with enabled method (bKash / card / etc.)
+    GW-->>P: Browser redirect (success / fail / cancel)
+    GW->>App: Server-to-server IPN / callback
+    App->>PS: handleCallback(payload)
+    PS->>PS: Verify signature via gateway validation API
+    PS->>DB: BEGIN + lock booking row
+
+    alt Verified success and capacity available
+        PS->>DB: Booking CONFIRMED, snapshot, reference
+        PS->>DB: Payment SUCCEEDED
+        PS->>DB: COMMIT
+        PS->>Mail: Send confirmation email<br/>(idempotent by booking + type)
+    else Verified success but no capacity remains
+        PS->>DB: Booking EXPIRED + reversal record
+        PS->>DB: COMMIT
+    else Failed / cancelled / invalid payload
+        PS->>DB: Payment FAILED, booking untouched
+        PS->>DB: COMMIT
+    end
+
+    PS-->>App: Acknowledge callback (idempotent)
+    App-->>P: Show status read from DB, never from redirect params

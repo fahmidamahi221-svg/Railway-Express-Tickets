@@ -1,0 +1,18 @@
+flowchart LR
+    Req["HTTP request"] --> MW["Session middleware<br/>read signed cookie -> session"]
+    MW --> Guard{"Role guard<br/>passenger / operator /<br/>admin / inspector"}
+    Guard -- denied --> Deny["403 typed error<br/>+ audit entry"]
+    Guard -- allowed --> SA["Server Action or Route Handler<br/>Zod parse -> authorize"]
+    SA --> Svc["Feature service<br/>(business rules)"]
+    Svc --> TX[("DB transaction<br/>row lock where needed")]
+    TX --> Result["Typed result<br/>success / AppError"]
+    Result --> UI["Server Component re-render<br/>or JSON response"]
+
+    Lib["lib/: no secrets, no I/O"] -.-> Svc
+    Log["server/logging"] -.-> Guard
+    Log -.-> Svc
+
+    classDef check fill:#fff8e6,stroke:#bf8700,stroke-width:1px;
+    classDef deny fill:#fdeeee,stroke:#cf222e,stroke-width:1px;
+    class Guard check;
+    class Deny deny;

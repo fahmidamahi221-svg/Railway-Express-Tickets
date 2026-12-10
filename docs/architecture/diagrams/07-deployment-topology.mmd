@@ -1,0 +1,31 @@
+flowchart TB
+    subgraph Client["Client"]
+        B["Browser<br/>mobile-first, Bangla / English"]
+    end
+
+    subgraph Vercel["Vercel — single Next.js deployment"]
+        N["Next.js App Router<br/>Server Components + Server Actions"]
+        WH["Route handlers<br/>payment callbacks · health"]
+        CR["Cron jobs<br/>hold sweep · email retry"]
+    end
+
+    subgraph Data["Managed services"]
+        PG[("Neon PostgreSQL<br/>pooled runtime connections<br/>direct connection for migrations")]
+        R["Resend<br/>email delivery"]
+    end
+
+    G["SSLCommerz<br/>hosted checkout"]
+    Logs["Platform logs + alerts"]
+
+    B -->|"HTTPS"| N
+    N -->|"Prisma (pooled)"| PG
+    N -->|"send email"| R
+    N -->|"create session"| G
+    G -->|"IPN / callback"| WH
+    WH --> PG
+    CR --> PG
+    N -.-> Logs
+    WH -.-> Logs
+
+    classDef ext fill:#fff8e6,stroke:#bf8700,stroke-width:1px;
+    class G,R ext;

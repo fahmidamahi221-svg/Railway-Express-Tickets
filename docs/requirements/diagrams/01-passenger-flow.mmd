@@ -1,0 +1,23 @@
+﻿flowchart TD
+    A[Guest opens site] --> B[Search trains<br/>origin, destination, date]
+    B --> C{Results found?}
+    C -- No --> D[Show clear empty result]
+    C -- Yes --> E[View train list<br/>code/name, route, times, fare, seats remaining]
+    E --> F[Select train + quantity]
+    F --> G{Logged in?}
+    G -- No --> H[Login / Register]
+    H --> I[Authenticated]
+    G -- Yes --> I
+    I --> J[Enter one passenger name per ticket]
+    J --> K[Review summary<br/>train details, passengers, total BDT]
+    K --> L[Create booking + 10-minute hold<br/>status: PENDING_PAYMENT]
+    L --> M[Redirect to SSLCommerz hosted checkout]
+    M --> N{Verified payment result?}
+    N -- Success --> O[Confirm booking<br/>status: CONFIRMED<br/>store snapshot + reference]
+    O --> P[Show confirmation page]
+    P --> Q[Send one confirmation email<br/>reference, train details, passenger names, total paid]
+    Q --> R[Passenger views booking in history]
+    N -- Fail/Cancel --> S[Booking remains unconfirmed<br/>hold may expire]
+    S --> T{Hold expired?}
+    T -- Yes --> U[Status: EXPIRED<br/>seats released]
+    T -- No --> V[User may retry within hold window]

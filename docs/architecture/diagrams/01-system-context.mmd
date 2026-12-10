@@ -1,0 +1,16 @@
+flowchart LR
+    Passenger([Passenger]) --> Web
+    Operator([Operator]) --> Web
+    Admin([Admin]) --> Web
+    Inspector([Inspector]) --> Web
+
+    Web["Railway Express web app<br/>Next.js App Router on Vercel"] --> DB[("PostgreSQL<br/>Neon")]
+    Web -->|"Hosted checkout<br/>+ server validation / IPN"| SSL["SSLCommerz"]
+    Web -->|"Transactional email"| Resend["Resend"]
+    Cron[["Vercel Cron<br/>hold sweep / retries"]] --> Web
+    Web -.->|"structured logs / metrics"| Obs["Observability<br/>platform logs + alerts"]
+
+    classDef person fill:#eef6ff,stroke:#4a7dbd,stroke-width:1px;
+    classDef sys fill:#f6f8fa,stroke:#6e7781,stroke-width:1px;
+    class Passenger,Operator,Admin,Inspector person;
+    class Web,DB,SSL,Resend,Cron,Obs sys;

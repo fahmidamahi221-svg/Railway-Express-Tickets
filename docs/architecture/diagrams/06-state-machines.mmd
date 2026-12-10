@@ -1,0 +1,25 @@
+stateDiagram-v2
+    state "Booking" as B {
+        [*] --> PENDING_PAYMENT: booking + 10-minute hold
+        PENDING_PAYMENT --> CONFIRMED: verified payment success
+        PENDING_PAYMENT --> EXPIRED: hold timeout / no verified payment
+        CONFIRMED --> [*]
+        EXPIRED --> [*]
+    }
+
+    state "Payment" as Pay {
+        [*] --> INITIATED: amount captured server-side
+        INITIATED --> SUCCEEDED: verified gateway result
+        INITIATED --> FAILED: failed / cancelled / invalid
+        SUCCEEDED --> REVERSED: cannot honour booking
+        FAILED --> [*]
+        REVERSED --> [*]
+    }
+
+    state "Email" as Mail {
+        [*] --> QUEUED
+        QUEUED --> SENT
+        QUEUED --> FAILED
+        FAILED --> QUEUED: retry (bounded)
+        SENT --> [*]
+    }

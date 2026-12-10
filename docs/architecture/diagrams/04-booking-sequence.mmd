@@ -1,0 +1,27 @@
+sequenceDiagram
+    autonumber
+    actor P as Passenger
+    participant UI as Booking UI
+    participant SA as Server Action
+    participant BS as Booking service
+    participant DB as PostgreSQL
+
+    P->>UI: Choose train, quantity, one name per ticket
+    UI->>SA: createBooking(trainId, quantity, passengerNames)
+    SA->>SA: Zod validate + session/RBAC check
+    SA->>BS: createHold(userId, trainId, quantity, names)
+
+    BS->>DB: BEGIN
+    BS->>DB: SELECT train FOR UPDATE
+    BS->>DB: Count confirmed tickets + active holds
+    alt Capacity sufficient
+        BS->>DB: INSERT booking PENDING_PAYMENT<br/>expiresAt = now + 10 minutes
+        BS->>DB: INSERT tickets (one per name)
+        BS->>DB: COMMIT
+        BS-->>SA: bookingId + server-computed amount
+        SA-->>UI: Redirect to payment step
+    else Capacity insufficient
+        BS->>DB: ROLLBACK
+        BS-->>SA: AppError CAPACITY_EXCEEDED
+        SA-->>UI: Typed error, no booking created
+    end

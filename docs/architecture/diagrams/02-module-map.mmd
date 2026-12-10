@@ -1,0 +1,44 @@
+flowchart TB
+    subgraph APP["app/ — routing and composition only (thin)"]
+        A1["Marketing / public search"]
+        A2["Auth pages"]
+        A3["Booking + checkout pages"]
+        A4["Account / booking history"]
+        A5["Operator console"]
+        A6["Admin console"]
+        A7["api/: webhooks · health · cron"]
+    end
+
+    subgraph FEAT["features/ — domain modules (own their logic)"]
+        F1["identity<br/>register · login · sessions"]
+        F2["schedules<br/>search · trains · fares"]
+        F3["booking<br/>holds · capacity · references"]
+        F4["payments<br/>gateway adapter · verification"]
+        F5["notifications<br/>email templates · retries"]
+        F6["admin<br/>users · roles · audit · reversals"]
+    end
+
+    subgraph SRV["server/ — framework wiring"]
+        S1["db client"]
+        S2["auth guards / RBAC"]
+        S3["rate limiting"]
+        S4["structured logging"]
+    end
+
+    LIB["lib/ — pure, framework-free<br/>env · money · datetime · errors"]
+    PRISMA["prisma/ — schema + migrations"]
+    DB[("PostgreSQL")]
+
+    APP --> FEAT
+    FEAT --> SRV
+    FEAT --> LIB
+    SRV --> PRISMA
+    PRISMA --> DB
+    A7 --> F4
+    A7 --> F3
+    A7 --> F5
+
+    classDef layer fill:#f6f8fa,stroke:#6e7781,stroke-width:1px;
+    classDef core fill:#eef6ff,stroke:#4a7dbd,stroke-width:1px;
+    class APP,SRV,LIB,PRISMA layer;
+    class FEAT core;

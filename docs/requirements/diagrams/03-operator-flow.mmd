@@ -1,0 +1,11 @@
+﻿flowchart TD
+    A[Operator logs in] --> B[Open operator console]
+    B --> C{Action}
+    C --> D[Create train]
+    C --> E[Edit train<br/>code/name/route/times/fare]
+    C --> F[Soft-deactivate train]
+    C --> G[View bookings read-only]
+    D --> H[Save with fixed capacity = 100]
+    E --> I[Capacity remains 100<br/>not editable]
+    F --> J[Train no longer bookable]
+    G --> K[Review booking list/details<br/>no manual booking creation]

@@ -1,0 +1,83 @@
+sequenceDiagram
+    autonumber
+    actor P as Passenger
+    participant APP as Next.js Application
+    participant AV as Availability Module
+    participant BK as Booking Module
+    participant GW as SSLCommerz
+    participant MAIL as Email Provider
+
+    Note over P,MAIL: Happy path - confirmation only after server-side verification
+
+    P->>APP: 1. Submit booking details (train, quantity, one passenger name per ticket)
+    APP->>APP: Zod validate + session/RBAC check + compute amount server-side
+    APP->>AV: 2. Request seat validation and 10-minute temporary hold
+    AV->>AV: BEGIN, lock train row, recount confirmed tickets + active holds
+    alt Capacity available
+        AV-->>APP: Hold granted (holdId, expiresAt = now + 10 min)
+    else Capacity insufficient
+        AV-->>APP: CAPACITY_EXCEEDED
+        APP-->>P: Typed error, no booking created
+    end
+
+    APP->>BK: Persist booking PENDING_PAYMENT with hold and passengers
+    BK-->>APP: bookingId, provisional reference, verified amount
+    APP->>GW: 3. Start hosted checkout (amount, txn id, return + IPN URLs)
+    GW-->>APP: Hosted checkout URL
+    APP-->>P: Redirect to SSLCommerz hosted page
+
+    P->>GW: 4. Complete payment
+    GW-->>P: Browser redirect success / fail / cancel
+    Note over P,APP: Redirect is display only - never a confirmation source
+    GW->>APP: 5. Server-to-server callback / IPN
+
+    APP->>APP: 6. Verify authenticity (signature or validation API), amount, currency, status, txn id
+    alt Invalid callback or verification failed
+        APP->>APP: Log + alert, write no state change
+        APP-->>GW: Acknowledge receipt, booking stays PENDING_PAYMENT
+        APP-->>P: Show pending or retry guidance
+    else Verified success
+        APP->>BK: 7. Confirm booking (provider txn id, verified amount)
+        BK->>BK: BEGIN, lock booking + payment rows, check idempotency + state precedence
+        alt Duplicate callback - already processed
+            BK-->>APP: No-op success (idempotent)
+        else First verified success and capacity available
+            BK->>BK: Booking CONFIRMED + snapshot, Payment SUCCEEDED
+            BK->>MAIL: 8. Request confirmation email (keyed bookingId + type)
+            MAIL-->>BK: Accepted / queued
+            BK-->>APP: Confirmed
+        else Verified success but capacity no longer available
+            BK->>BK: Booking EXPIRED, Payment SUCCEEDED, reversal record queued
+            BK-->>APP: Reversal required
+        end
+        APP-->>P: 9. Confirmation page rendered from database state
+    end
+
+    opt Payment failure or cancellation
+        GW->>APP: IPN status failed / cancelled / user aborted
+        APP->>BK: Record payment FAILED, do not confirm
+        BK-->>APP: Booking stays PENDING_PAYMENT until hold expiry
+        APP-->>P: Retry guidance while the hold is valid
+    end
+
+    opt Payment timeout and hold expiration
+        Note over AV,BK: No verified success before expiresAt
+        BK->>BK: Cron sweep or lazy check marks PENDING_PAYMENT EXPIRED
+        BK->>AV: Release capacity held by the expired hold
+        Note over AV,P: Seats become available again, a new booking is required
+    end
+
+    opt Duplicate callback / IPN replay
+        GW->>APP: Repeated IPN for the same provider txn id
+        APP->>BK: confirmIfVerified (same txn id)
+        BK->>BK: Detect terminal state, no double confirm and no second email
+        BK-->>APP: Idempotent success
+    end
+
+    opt Email delivery failure
+        MAIL-->>BK: Delivery failed or bounced
+        BK->>BK: Mark EmailLog FAILED
+        BK->>MAIL: Bounded retry with backoff
+        MAIL-->>BK: Retry result
+        Note over BK,MAIL: Booking stays CONFIRMED, history is authoritative, alert raised
+    end

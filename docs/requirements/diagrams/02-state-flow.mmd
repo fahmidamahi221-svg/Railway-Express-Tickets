@@ -1,0 +1,11 @@
+﻿stateDiagram-v2
+    [*] --> PENDING_PAYMENT: Booking + hold created
+    PENDING_PAYMENT --> CONFIRMED: Verified payment success
+    PENDING_PAYMENT --> EXPIRED: Hold timeout / no verified payment
+
+    state "Payment" as Pay {
+        [*] --> INITIATED
+        INITIATED --> SUCCEEDED: Verified gateway success
+        INITIATED --> FAILED: Failed/cancelled/invalid
+        SUCCEEDED --> REVERSED: Automatic failure-handling reversal
+    }

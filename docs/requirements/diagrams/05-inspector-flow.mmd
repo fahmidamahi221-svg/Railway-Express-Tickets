@@ -1,0 +1,7 @@
+﻿flowchart TD
+    A[Inspector logs in] --> B[Enter booking reference]
+    B --> C{Booking found?}
+    C -- No --> D[Show not found]
+    C -- Yes --> E[View verification details<br/>status, train, date/time, quantity, passenger names]
+    E --> F[Read-only result<br/>no state changes]
+    F --> G[Lookup audited]
